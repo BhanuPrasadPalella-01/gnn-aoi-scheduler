@@ -295,3 +295,19 @@ def test_graph_builders_threshold_and_distance_rules():
     conflict = interference_adjacency(pos, 0.1)
     assert conflict.tolist() == [[False, True, False], [True, False, False], [False, False, False]]
     assert not interference_adjacency(pos, 0.0).any()
+
+
+def test_feasible_top_and_confidence_interval_helpers():
+    from gnn_aoi.metrics import mean_ci
+    from gnn_aoi.selection import feasible_top
+    none = np.zeros((4, 4), dtype=bool)
+    # equal scores fall back to index order, which is what makes Max-AoI a round robin
+    assert feasible_top([1, 1, 1, 1], 2, none) == [0, 1]
+    # a sensor that interferes with a better pick is skipped; committed picks come first
+    conflict = none.copy(); conflict[0, 1] = conflict[1, 0] = True
+    assert feasible_top([4, 3, 2, 1], 2, conflict) == [0, 2]
+    assert feasible_top([4, 3, 2, 1], 2, none, start=[3]) == [3, 0]
+    # mean and 95% half-width; a single value has no spread
+    m, h = mean_ci([1.0, 3.0])
+    assert m == 2.0 and np.isclose(h, 1.96 * np.sqrt(2) / np.sqrt(2))
+    assert mean_ci([5.0]) == (5.0, 0.0)
