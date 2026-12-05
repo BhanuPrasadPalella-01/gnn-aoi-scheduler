@@ -311,3 +311,17 @@ def test_feasible_top_and_confidence_interval_helpers():
     m, h = mean_ci([1.0, 3.0])
     assert m == 2.0 and np.isclose(h, 1.96 * np.sqrt(2) / np.sqrt(2))
     assert mean_ci([5.0]) == (5.0, 0.0)
+
+
+def test_layouts_stay_in_unit_square_and_rbf_kernel_decays():
+    from gnn_aoi.simulator import make_layout, rbf_covariance
+    rng = np.random.default_rng(0)
+    for layout in ("uniform", "clustered"):
+        pos = make_layout(Scenario(M=40, layout=layout), rng)
+        assert pos.shape == (40, 2) and pos.min() >= 0 and pos.max() <= 1
+    with pytest.raises(ValueError, match="unknown layout"):
+        make_layout(Scenario(layout="ring"), rng)
+    # unit variance, symmetric, and correlation falls with distance
+    K = rbf_covariance(np.array([[0.0, 0.0], [0.1, 0.0], [0.5, 0.0]]), length_scale=0.2, jitter=0.0)
+    assert np.allclose(np.diag(K), 1) and np.allclose(K, K.T)
+    assert np.isclose(K[0, 1], np.exp(-0.125)) and K[0, 1] > K[0, 2] > 0
