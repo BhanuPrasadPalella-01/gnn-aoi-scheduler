@@ -325,3 +325,20 @@ def test_layouts_stay_in_unit_square_and_rbf_kernel_decays():
     K = rbf_covariance(np.array([[0.0, 0.0], [0.1, 0.0], [0.5, 0.0]]), length_scale=0.2, jitter=0.0)
     assert np.allclose(np.diag(K), 1) and np.allclose(K, K.T)
     assert np.isclose(K[0, 1], np.exp(-0.125)) and K[0, 1] > K[0, 2] > 0
+
+
+def test_kalman_predict_keeps_stationary_covariance_and_reset_restores_prior():
+    S = np.array([[1.0, 0.6], [0.6, 1.0]])
+    rho = np.array([0.9, 0.5])
+    Q = S - rho[:, None] * S * rho[None, :]          # makes S the stationary covariance
+    model = LinearGaussianModel(rho, Q, S)
+    assert np.allclose(np.diag(model.innovation_corr), 1)
+    sink = KalmanSink(model, 1e-3)
+    sink.predict()
+    assert np.allclose(sink.P, S)                     # no reading, no change from the prior
+    sink.update([])                                   # an empty poll is a no-op
+    assert np.allclose(sink.P, S)
+    sink.update([0], np.array([1.0]))
+    assert sink.variance[0] < 1e-2 and sink.variance[1] < 1   # neighbour learns too
+    sink.reset()
+    assert np.allclose(sink.P, S) and not sink.m.any()
