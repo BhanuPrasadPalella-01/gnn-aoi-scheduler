@@ -342,3 +342,13 @@ def test_kalman_predict_keeps_stationary_covariance_and_reset_restores_prior():
     assert sink.variance[0] < 1e-2 and sink.variance[1] < 1   # neighbour learns too
     sink.reset()
     assert np.allclose(sink.P, S) and not sink.m.any()
+
+
+def test_estimate_correlation_handles_a_stuck_sensor():
+    rng = np.random.default_rng(0)
+    a = rng.standard_normal(200)
+    x = np.column_stack([a, 2 * a + 1, np.full(200, 3.0)])
+    corr = estimate_correlation(x)
+    assert np.isfinite(corr).all() and np.allclose(np.diag(corr), 1)
+    assert np.isclose(corr[0, 1], 1) and np.allclose(corr[2, :2], 0)
+    assert np.allclose(corr, corr.T)
