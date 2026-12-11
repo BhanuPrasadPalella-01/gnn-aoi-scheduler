@@ -352,3 +352,14 @@ def test_estimate_correlation_handles_a_stuck_sensor():
     assert np.isfinite(corr).all() and np.allclose(np.diag(corr), 1)
     assert np.isclose(corr[0, 1], 1) and np.allclose(corr[2, :2], 0)
     assert np.allclose(corr, corr.T)
+
+
+def test_step_rejects_invalid_schedules_and_tracks_age():
+    env = SchedulingEnv(Scenario(), layout_seed=0, noise_seed=0)
+    env.reset()
+    with pytest.raises(AssertionError, match="capacity"):
+        env.step(range(env.C + 1))
+    obs, reward, info = env.step([3, 3, 7])
+    assert obs.age[3] == obs.age[7] == 1 and np.all(np.delete(obs.age, [3, 7]) == 2)
+    assert obs.last_polled.sum() == 2 and obs.last_polled[[3, 7]].all()
+    assert reward == -info["pvar"] and info["max_age"] == 2
