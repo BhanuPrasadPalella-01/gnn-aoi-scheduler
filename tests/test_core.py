@@ -363,3 +363,13 @@ def test_step_rejects_invalid_schedules_and_tracks_age():
     assert obs.age[3] == obs.age[7] == 1 and np.all(np.delete(obs.age, [3, 7]) == 2)
     assert obs.last_polled.sum() == 2 and obs.last_polled[[3, 7]].all()
     assert reward == -info["pvar"] and info["max_age"] == 2
+
+
+def test_greedy_picks_most_uncertain_independent_sensors_and_stops_when_blocked():
+    P = np.diag([0.2, 1.0, 0.5, 0.9, 0.1])
+    none = np.zeros((5, 5), dtype=bool)
+    # with no correlation the gain is just the variance, so the most uncertain go first
+    assert greedy_variance_reduction(P, 3, 1e-3, none) == [1, 3, 2]
+    # when every pair interferes only one sensor fits, even with spare capacity
+    clique = ~np.eye(5, dtype=bool)
+    assert greedy_variance_reduction(P, 3, 1e-3, clique) == [1]
