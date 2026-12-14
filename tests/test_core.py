@@ -373,3 +373,13 @@ def test_greedy_picks_most_uncertain_independent_sensors_and_stops_when_blocked(
     # when every pair interferes only one sensor fits, even with spare capacity
     clique = ~np.eye(5, dtype=bool)
     assert greedy_variance_reduction(P, 3, 1e-3, clique) == [1]
+
+
+def test_fit_model_clips_rho_into_the_stationary_range():
+    rng = np.random.default_rng(0)
+    T = 5000
+    walk = np.cumsum(rng.standard_normal(T))           # unit root: estimate ~1, clipped to rho_max
+    flip = np.where(np.arange(T) % 2, 1.0, -1.0) + 0.1 * rng.standard_normal(T)  # rho ~ -1, clipped to 0
+    m = fit_model(np.column_stack([walk, flip]), rho_max=0.99)
+    assert m.rho[0] == 0.99 and m.rho[1] == 0.0
+    assert np.all(np.linalg.eigvalsh(m.Q) > 0) and np.all(np.linalg.eigvalsh(m.P0) > 0)
