@@ -383,3 +383,15 @@ def test_fit_model_clips_rho_into_the_stationary_range():
     m = fit_model(np.column_stack([walk, flip]), rho_max=0.99)
     assert m.rho[0] == 0.99 and m.rho[1] == 0.0
     assert np.all(np.linalg.eigvalsh(m.Q) > 0) and np.all(np.linalg.eigvalsh(m.P0) > 0)
+
+
+def test_node_features_shape_range_and_posterior_graph():
+    from gnn_aoi.gnn.features import N_FEATURES, node_features
+    env = SchedulingEnv(Scenario(M=10, C=2, freshness=8), layout_seed=0, noise_seed=0)
+    obs = env.reset()
+    X, A_corr, A_post, forced = node_features(obs, env.M, env.C, env.sc.freshness)
+    assert X.shape == (env.M, N_FEATURES) and X.dtype == np.float32 and np.isfinite(X).all()
+    assert np.allclose(X[:, 8], env.C / env.M) and np.all(X[:, 12] == 1)  # capacity and guard flags
+    assert np.allclose(A_corr, env.adj) and np.allclose(A_post, A_post.T)
+    assert np.all(np.diag(A_post) == 0) and A_post.min() >= 0 and A_post.max() <= 1
+    assert forced.sum() == len(obs.forced)
